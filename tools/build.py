@@ -19,7 +19,7 @@ ROOM = 5560  # 11 blocks of 512 B, less the 72 B of links LittleFS keeps in them
 # Names used only inside the driver, shortened to save space
 NAMES = ("cards_changed", "foregrounded", "cut_power", "start_spi", "mount_all", "spi_card",
          "new_sdmmc", "present", "settle", "drop_sd", "retries", "SDSC_BLOCKS", "SCRATCH",
-         "DEFAULTS", "items", "leave", "wake", "armed", "SD_FREQ", "APPDIR", "NAMES",
+         "DEFAULTS", "entries", "leave", "wake", "armed", "SD_FREQ", "APPDIR", "NAMES",
          "notification", "select", "dirty", "sdmmc", "opts", "seen", "msg", "det", "KEYS",
          "CARDS", "TITLE", "SDBase", "setup", "poll", "show", "pending", "power", "card")
 

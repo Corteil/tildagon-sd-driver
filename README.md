@@ -7,8 +7,7 @@ One codebase for two boards:
 | `single` | [Nathan Dumont's SD Hexpansion](https://github.com/hairymnstr/sdhexpansion) | 3,983 bytes |
 | `dual` | [Dan Nixon's Dual SD Hexpansion](https://github.com/DanNixon/microsd-hexpansion) | 3,465 bytes, compressed |
 
-**Status: untested on a badge.** Both builds load and create the app in MicroPython on a
-computer with fake hardware. The host tests are not written yet.
+**Status: untested on a badge.** The computer tests pass, with fake hardware.
 
 ## Layout
 
@@ -30,6 +29,17 @@ tools/install.sh single 1     # or: dual, with the hexpansion's port number
 
 The install script saves the EEPROM's current files to `backups/` first, and puts them
 back if the copy fails.
+
+## Tests
+
+```
+python3 tests/test_app.py
+```
+
+Runs both boards against fake badge modules and a fake SD bus, on the readable source and
+on the shortened source. With `micropython` and `mpy-cross` on the path (or set in
+`MICROPYTHON` and `MPYCROSS`), it also starts each compiled `app.mpy`. The scripts in
+`tests/badge/` run on a real badge.
 
 ## Licence and changes
 

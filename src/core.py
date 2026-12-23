@@ -46,7 +46,7 @@ class SDBase(app.App):
         self.notification = None
         self.foregrounded = False
         self.setup()
-        self.menu = Menu(self, self.items(), select_handler=self.select_handler,
+        self.menu = Menu(self, self.entries(), select_handler=self.select_handler,
                          back_handler=self.leave)
         eventbus.emit(HexpansionAppLauncherAddEvent(self.config.port, self.TITLE))
         super().__init__()
@@ -140,7 +140,7 @@ class SDBase(app.App):
             self.stop()
 
     # ---- menu: pick a card (if there are two), then Mount/Remove or Format ----
-    def items(self):
+    def entries(self):
         n = self.card
         out = []
         if n:
@@ -160,7 +160,7 @@ class SDBase(app.App):
         return out
 
     def refresh(self):
-        self.menu.menu_items[:] = self.items()
+        self.menu.menu_items[:] = self.entries()
 
     def show(self, card, position):
         self.card = card
@@ -188,7 +188,7 @@ class SDBase(app.App):
                 self.opts[k] = not self.opts[k]
                 settings.set(self.KEYS[k], self.opts[k])
                 settings.save()
-                item = self.items()[idx]
+                item = self.entries()[idx]
                 if k == 2:
                     keep = list(self.mounts)  # mounted cards change over now
                     self.stop()
