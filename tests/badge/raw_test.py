@@ -1,4 +1,4 @@
-# Raw two-card test: no file systems. Card 1 is ONLY READ. Card 2 gets raw writes in
+# Dual SD only. Raw two-card test: no file systems. Card 1 is ONLY READ. Card 2 gets raw writes in
 # a test area (blocks 1,000,000+). Counts wrong reads and LS5 retries.
 import time, random
 from system.scheduler import scheduler

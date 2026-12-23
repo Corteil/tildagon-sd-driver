@@ -1,4 +1,4 @@
-# Two-card test: card 1 READ-ONLY, card 2 writes in _dualsd_test only.
+# Dual SD only. Two-card test: card 1 READ-ONLY, card 2 writes in _dualsd_test only.
 # Interleaves card 1 reads with card 2 writes/reads and checks both by sha256.
 import os, time, hashlib, binascii, random
 from system.scheduler import scheduler
@@ -6,30 +6,18 @@ from system.scheduler import scheduler
 drv = [a for a in scheduler.apps if type(a).__name__ == "DualSDApp"][0]
 import vfs
 print("start: mode", drv.mode, "mounts", drv.mounts, "seen", drv.seen, "msg", drv.msg)
-HOT = True  # cards already mounted by hot insert (card 1 read-only via dualsd_debug)
-if not HOT:
-    drv.opts[2] = False
-FORMAT2 = False  # spare card 2 only
+drv.opts[2] = False
+FORMAT2 = False  # True ERASES card 2: spare card only
 if FORMAT2:
     drv.start()
     vfs.VfsFat.mkfs(drv.cards[2])
     print("card 2 formatted")
-if HOT:
-    if set(drv.mounts) != {1, 2}:
-        raise SystemExit("need both cards mounted")
-    p1, p2 = drv.mounts[1], drv.mounts[2]
-    try:
-        open(p1 + "/_ro_check", "w")
-        raise SystemExit("card 1 is NOT read-only: stopping")
-    except OSError:
-        pass
-else:
-    drv.mount(2)
-    drv.mount(1)
-    # card 1 read-only for this test
-    p1, p2 = drv.mounts[1], drv.mounts[2]
-    vfs.umount(p1)
-    vfs.mount(drv.cards[1], p1, readonly=True)
+drv.mount(2)
+drv.mount(1)
+# card 1 read-only for this test
+p1, p2 = drv.mounts[1], drv.mounts[2]
+vfs.umount(p1)
+vfs.mount(drv.cards[1], p1, readonly=True)
 print("mounted: mode", drv.mode, drv.mounts, "card 1 read-only")
 
 def hx(hh):

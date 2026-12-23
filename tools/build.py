@@ -16,12 +16,13 @@ from string import ascii_letters as LETTERS
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 ROOM = 5560  # 11 blocks of 512 B, less the 72 B of links LittleFS keeps in them
-# Names used only inside the driver, shortened to save space
+# Names used only inside the driver, shortened to save space. Names that
+# tests/badge uses are left alone.
 NAMES = ("cards_changed", "foregrounded", "cut_power", "start_spi", "mount_all", "spi_card",
-         "new_sdmmc", "present", "settle", "drop_sd", "retries", "SDSC_BLOCKS", "SCRATCH",
+         "new_sdmmc", "present", "settle", "drop_sd", "SDSC_BLOCKS", "SCRATCH",
          "DEFAULTS", "entries", "leave", "wake", "armed", "SD_FREQ", "APPDIR", "NAMES",
-         "notification", "select", "dirty", "sdmmc", "opts", "seen", "msg", "det", "KEYS",
-         "CARDS", "TITLE", "SDBase", "setup", "poll", "show", "pending", "power", "card")
+         "dirty", "sdmmc", "det", "KEYS",
+         "TITLE", "SDBase", "setup", "poll", "show", "pending", "power", "card")
 
 
 def read(name):

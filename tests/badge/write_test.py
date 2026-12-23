@@ -1,22 +1,30 @@
-# On-badge write test for the Dual SD driver. Writes only in <mount>/_dualsd_test,
-# reads back by sha256, removes the files. Also tries Remove + Mount from the app.
+# On-badge write test for either board. Writes only in <mount>/_sd_test, reads back by
+# sha256, removes the files. Also tries Remove + Mount. Run with: badge dev run
 import os, time, hashlib, binascii, random
 from system.scheduler import scheduler
 
-drv = [a for a in scheduler.apps if type(a).__name__ == "DualSDApp"][0]
-SPI = False  # True: Remove + Mount in SPI mode first (fast mode off for this run only)
-if SPI:
-    drv.opts[2] = False
-    n0 = list(drv.mounts)[0]
-    drv.select_handler("", n0 - 1)
-    drv.select_handler("", n0 - 1)
+drv = [a for a in scheduler.apps if type(a).__name__ in ("SDHexpApp", "DualSDApp")][0]
+FAST = None  # True: SD 1-bit, False: SPI, None: as set in the menu (not saved either way)
+was = drv.opts[2]
+if FAST is not None:
+    drv.opts[2] = FAST
+    for i in list(drv.mounts):
+        drv.remove(i)
+for i in drv.CARDS:
+    if not drv.mounts:
+        try:
+            drv.mount(i)
+        except OSError as e:
+            print("card", i, "not mounted:", e)
+if not drv.mounts:
+    raise SystemExit("no card mounted")
 print("start: mode", drv.mode, "mounts", drv.mounts)
 
 def h(b):
     return binascii.hexlify(hashlib.sha256(b).digest()).decode()[:16]
 
 def run(path):
-    d = path + "/_dualsd_test"
+    d = path + "/_sd_test"
     try:
         os.mkdir(d)
     except OSError:
@@ -49,9 +57,9 @@ d, want, bad = run(path)
 print("first pass bad:", bad)
 
 # Remove + Mount again, then check the files survived
-drv.select_handler("", n - 1)
+drv.remove(n)
 print("after Remove: mounts", drv.mounts, "sd", drv.sd)
-drv.select_handler("", n - 1)
+drv.mount(n)
 print("after Mount: mode", drv.mode, "mounts", drv.mounts)
 bad2 = sum(h(open(f, "rb").read()) != w for f, w in want.items())
 print("after remount bad:", bad2)
@@ -59,5 +67,6 @@ print("after remount bad:", bad2)
 for f in want:
     os.remove(f)
 os.rmdir(d)
+drv.opts[2] = was
 print("cleaned; entries now", len(os.listdir(path)))
 print("RESULT", "PASS" if bad == 0 and bad2 == 0 else "FAIL")
