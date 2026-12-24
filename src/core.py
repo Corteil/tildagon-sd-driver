@@ -20,6 +20,8 @@ from app_components import Menu, Notification, clear_background
 APPDIR = "/sdcard_apps"
 NAMES = ("Auto: ", "Quiet: ")
 SD_FREQ = 40_000_000
+PAUSE = 500  # ms without a C before it works, after the app comes to the front
+GAP = 400  # ms without an update that means it was in the background
 
 
 def sdmmc():
@@ -45,6 +47,7 @@ class SDBase(app.App):
         self.msg = None
         self.notification = None
         self.foregrounded = False
+        self.updated = self.opened = time.ticks_ms()
         self.setup()
         self.menu = Menu(self, self.entries(), select_handler=self.select_handler,
                          back_handler=self.leave)
@@ -174,7 +177,20 @@ class SDBase(app.App):
         else:
             self.minimise()
 
+    def just_opened(self):
+        # The firmware repeats a held button about every 200 ms, so the C that opens the app
+        # can arrive here again, and the menu opens on Remove. Each C ignored starts the
+        # pause again: holding C does nothing until it is let go. update() only runs in
+        # front, and can start 250 ms late, so a long time without one counts as opening.
+        now = time.ticks_ms()
+        if (time.ticks_diff(now, self.updated) > GAP
+                or time.ticks_diff(now, self.opened) < PAUSE):
+            self.opened = now
+            return True
+
     def select_handler(self, item, idx):
+        if self.just_opened():
+            return
         armed, self.armed = self.armed, 0
         n = self.card
         if not n and idx < 2:
@@ -214,6 +230,7 @@ class SDBase(app.App):
                 self.stop()
         self.refresh()
         self.notification = Notification(item)
+        self.updated = time.ticks_ms()  # a slow mount or format is not a time in the background
 
     # ---- screen ----
     def draw(self, ctx):
@@ -238,6 +255,9 @@ class SDBase(app.App):
             self.notification.draw(ctx)
 
     def update(self, delta):
+        now = time.ticks_ms()
+        if not self.foregrounded or time.ticks_diff(now, self.updated) > GAP:
+            self.opened = now
         self.poll()
         if self.msg:
             self.notification = Notification(self.msg)
@@ -251,3 +271,4 @@ class SDBase(app.App):
         self.menu.update(delta)
         if self.notification:
             self.notification.update(delta)
+        self.updated = time.ticks_ms()

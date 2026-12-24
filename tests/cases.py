@@ -2,7 +2,7 @@
 import asyncio
 import sys
 
-from fakes import BUS, EVENTS, SETTINGS, HWCard, install
+from fakes import BUS, CLOCK, EVENTS, SETTINGS, HWCard, install
 
 VFS = install()
 NS = {}
@@ -33,7 +33,18 @@ def fresh(c1=None, c2=None, fast=None, auto=None, quiet=None):
     return NS["__app_export__"](sys.modules["system.hexpansion.config"].HexpansionConfig(1))
 
 
+def frames(a, ms):
+    for _ in range(ms // 50):
+        CLOCK.sleep(50)
+        a.update(50)
+
+
 def press(a, label):
+    frames(a, 600)  # past the pause after opening
+    press_now(a, label)
+
+
+def press_now(a, label):
     a.select_handler(label, a.menu.menu_items.index(label))
 
 
@@ -78,7 +89,37 @@ def rd(dev, blk):
     return bytes(b)
 
 
+def pause(a, first):
+    # C is ignored for half a second each time the app comes to the front
+    a.update(10)
+    CLOCK.sleep(50)
+    before = list(a.menu.menu_items)
+    press_now(a, first)
+    check("C ignored just after starting", a.menu.menu_items == before)
+    frames(a, 600)
+    CLOCK.sleep(5000)  # in the background: no updates
+    press_now(a, first)
+    check("C ignored before the first update back in front", a.menu.menu_items == before)
+    for _ in range(10):  # C held for 2 s: the firmware repeats it every 200 ms
+        frames(a, 200)
+        press_now(a, first)
+    check("C held while opening is ignored", a.menu.menu_items == before)
+    frames(a, 600)
+    press_now(a, first)
+    check("C works 0.6 s after letting go", a.menu.menu_items != before)
+
+
 def single():
+    a = fresh(HWCard(8 * GB), auto=True)
+    tick(a)
+    pause(a, "Remove")
+    check("then Remove removes", not a.mounts)
+    a = fresh(HWCard(8 * GB))
+    press(a, "Format")
+    CLOCK.sleep(5000)
+    press_now(a, "Format")
+    check("an ignored C does not format", 0 not in BUS.slots[1].data)
+
     a = fresh(HWCard(16 * GB))
     tick(a)
     check("menu", a.menu.menu_items == ["Mount", "Format", "Auto: Off", "Quiet: Off", "Mode: SPI"])
@@ -150,6 +191,12 @@ def single():
 
 
 def dual():
+    a = fresh(HWCard(8 * GB))
+    tick(a)
+    pause(a, "Card 1")
+    press_now(a, "Remove 1")
+    check("then Remove removes", not a.mounts)
+
     a = fresh(HWCard(16 * GB))
     tick(a)
     check("pick menu", a.menu.menu_items

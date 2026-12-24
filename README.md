@@ -4,8 +4,8 @@ One codebase for two boards:
 
 | Build | Board | EEPROM app |
 |---|---|---|
-| `single` | [Nathan Dumont's SD Hexpansion](https://github.com/hairymnstr/sdhexpansion) | 3,983 bytes |
-| `dual` | [Dan Nixon's Dual SD Hexpansion](https://github.com/DanNixon/microsd-hexpansion) | 3,465 bytes, compressed |
+| `single` | [Nathan Dumont's SD Hexpansion](https://github.com/hairymnstr/sdhexpansion) | about 4,200 bytes |
+| `dual` | [Dan Nixon's Dual SD Hexpansion](https://github.com/DanNixon/microsd-hexpansion) | about 3,600 bytes, compressed |
 
 **Status: untested on a badge.** The computer tests pass, with fake hardware.
 
@@ -17,6 +17,12 @@ One codebase for two boards:
 
 The EEPROM takes at most 5,560 bytes. A build that is too big is stored as compressed
 source, which the badge unpacks with `deflate` and compiles when it loads.
+
+## Opening the app
+
+The badge repeats a held button about every 200 ms, so the C press that opens the app could
+also choose the first menu line, Remove. C is therefore ignored each time the app comes to
+the front, until half a second has passed without one (`PAUSE` in `src/core.py`).
 
 ## Build and install
 

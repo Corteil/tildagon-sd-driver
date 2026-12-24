@@ -226,6 +226,14 @@ class Note(str):
         pass
 
 
+class Clock:
+    ms = 0
+
+    def sleep(self, ms):
+        self.ms += ms
+
+
+CLOCK = Clock()
 EVENTS = []
 SETTINGS = {}
 
@@ -288,7 +296,9 @@ def install():
                    HexpansionManagerApp=types.SimpleNamespace(
                        hexpansion_pins=[DetectPin() for _ in range(6)]))
     system.hexpansion = hexp
-    time.sleep_ms = lambda ms: None
+    time.sleep_ms = CLOCK.sleep
+    time.ticks_ms = lambda: CLOCK.ms
+    time.ticks_diff = lambda a, b: a - b
     mod("system.eventbus", eventbus=types.SimpleNamespace(emit=EVENTS.append))
     mod("system.hexpansion.events", HexpansionAppLauncherAddEvent=Ev)
     mod("system.launcher")
