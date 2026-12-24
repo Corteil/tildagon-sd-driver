@@ -109,7 +109,23 @@ def pause(a, first):
     check("C works 0.6 s after letting go", a.menu.menu_items != before)
 
 
+def held_format(a, label, slot):
+    # holding C on Format only asks; letting go and pressing again erases
+    press(a, label)
+    for _ in range(15):  # held for 3 s
+        frames(a, 200)
+        press_now(a, label)
+    check("C held on Format does not erase", 0 not in BUS.slots[slot].data
+          and a.notification.startswith("Confirm ERASE"))
+    frames(a, 600)
+    press_now(a, label)
+    check("C let go and pressed again erases", BUS.slots[slot].data.get(0) == b"\x55" * 512)
+
+
 def single():
+    a = fresh(HWCard(8 * GB))
+    held_format(a, "Format", 1)
+
     a = fresh(HWCard(8 * GB), auto=True)
     tick(a)
     pause(a, "Remove")
@@ -191,6 +207,12 @@ def single():
 
 
 def dual():
+    a = fresh(HWCard(8 * GB), HWCard(8 * GB))
+    tick(a)
+    press(a, "Card 2")
+    held_format(a, "Format 2", 2)
+    check("the other card is untouched", 0 not in BUS.slots[1].data)
+
     a = fresh(HWCard(8 * GB))
     tick(a)
     pause(a, "Card 1")

@@ -18,11 +18,14 @@ One codebase for two boards:
 The EEPROM takes at most 5,560 bytes. A build that is too big is stored as compressed
 source, which the badge unpacks with `deflate` and compiles when it loads.
 
-## Opening the app
+## Holding C
 
 The badge repeats a held button about every 200 ms, so the C press that opens the app could
 also choose the first menu line, Remove. C is therefore ignored each time the app comes to
 the front, until half a second has passed without one (`PAUSE` in `src/core.py`).
+
+Format works the same way: the first C asks, and the C that erases must be a new press, at
+least half a second after the first was let go.
 
 ## Build and install
 
