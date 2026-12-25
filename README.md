@@ -7,10 +7,9 @@ One codebase for two boards:
 | `single` | [Nathan Dumont's SD Hexpansion](https://github.com/hairymnstr/sdhexpansion) | about 4,200 bytes |
 | `dual` | [Dan Nixon's Dual SD Hexpansion](https://github.com/DanNixon/microsd-hexpansion) | about 3,600 bytes, compressed |
 
-**Status:** `single` was tested on a 2026 badge on 25 December 2026: menu, format, both modes and
-`tests/badge/write_test.py` (in SD 1-bit). `dual` loads on
-standard firmware and mounts one card; the rest has only passed the computer tests, with fake
-hardware.
+**Status:** both boards were tested on badges on 25 December 2026: the menu, a held C, both modes
+and `tests/badge/write_test.py`. `single` was on a badge with custom firmware. `dual` was on one with
+standard firmware, and also passed `raw_test.py` and `two_card_test.py` with two cards in.
 
 ## Layout
 
