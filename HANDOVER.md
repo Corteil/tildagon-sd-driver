@@ -16,8 +16,11 @@ Hexpansion (`dual`). See the [README](README.md) for layout, build and install.
    up the EEPROM first.
 2. Run `tests/badge/write_test.py`; on the dual board also `raw_test.py` and
    `two_card_test.py`. Use a spare card for writes (`two_card_test.py FORMAT2` formats card 2).
-3. Check the menu, Remove/Mount, Format, both modes, and the card's apps in the launcher.
-4. If it passes: point the two older READMEs and
+3. Open the app with a short C and with a long one: the card must stay mounted (the pause
+   added on 24 December, only tested on a computer).
+   Then hold C on Format, with a spare card in: it must only ask.
+4. Check the menu, Remove/Mount, Format, both modes, and the card's apps in the launcher.
+5. If it passes: point the two older READMEs and
    [tildagon-apps](https://github.com/Corteil/tildagon-apps) here.
 
 ## Take care

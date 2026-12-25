@@ -41,7 +41,6 @@ def mod(name, **kw):
 mod("app", App=App)
 mod("settings", get=lambda k, d=None: d, set=Any, save=Any)
 mod("machine", SDCard=Any, Pin=Any)
-mod("async_helpers", sleep_ms=Any)
 for name in ("system", "system.hexpansion", "system.launcher", "system.scheduler"):
     mod(name, __path__="")
 mod("system.hexpansion.config", HexpansionConfig=Any)

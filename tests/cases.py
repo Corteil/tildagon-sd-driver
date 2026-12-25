@@ -1,8 +1,9 @@
 """The driver tests. Run through test_app.py, which picks the board and the build."""
 import asyncio
 import sys
+import types
 
-from fakes import BUS, EVENTS, SETTINGS, HWCard, install
+from fakes import BUS, CLOCK, EVENTS, HANDLERS, SETTINGS, HWCard, install
 
 VFS = install()
 NS = {}
@@ -33,7 +34,23 @@ def fresh(c1=None, c2=None, fast=None, auto=None, quiet=None):
     return NS["__app_export__"](sys.modules["system.hexpansion.config"].HexpansionConfig(1))
 
 
+def frames(a, ms):
+    for _ in range(ms // 50):
+        CLOCK.sleep(50)
+        a.update(50)
+
+
+def let_go(a, button="confirm"):
+    HANDLERS[a](types.SimpleNamespace(button=[button]))
+
+
 def press(a, label):
+    let_go(a)
+    frames(a, 600)  # past the pause after opening
+    press_now(a, label)
+
+
+def press_now(a, label):
     a.select_handler(label, a.menu.menu_items.index(label))
 
 
@@ -78,7 +95,69 @@ def rd(dev, blk):
     return bytes(b)
 
 
+def pause(a, first):
+    # C is ignored for half a second each time the app comes to the front
+    a.update(10)
+    CLOCK.sleep(50)
+    before = list(a.menu.menu_items)
+    press_now(a, first)
+    check("C ignored just after starting", a.menu.menu_items == before)
+    frames(a, 600)
+    CLOCK.sleep(5000)  # in the background: no updates
+    press_now(a, first)
+    check("C ignored before the first update back in front", a.menu.menu_items == before)
+    for _ in range(10):  # C held for 2 s: the firmware repeats it every 200 ms
+        frames(a, 200)
+        press_now(a, first)
+    check("C held while opening is ignored", a.menu.menu_items == before)
+    for _ in range(3):  # and when a busy badge repeats it late
+        frames(a, 900)
+        press_now(a, first)
+    check("C held while opening, repeated late, is ignored", a.menu.menu_items == before)
+    let_go(a)
+    frames(a, 600)
+    press_now(a, first)
+    check("C works 0.6 s after letting go", a.menu.menu_items != before)
+
+
+def held_format(a, label, slot):
+    # holding C on Format only asks; letting go and pressing again erases
+    press(a, label)
+    for _ in range(15):  # held for 3 s
+        frames(a, 200)
+        press_now(a, label)
+    check("C held on Format does not erase", 0 not in BUS.slots[slot].data
+          and a.notification.startswith("Confirm ERASE"))
+    for _ in range(5):  # a busy badge can repeat it later than the pause
+        frames(a, 900)
+        press_now(a, label)
+    let_go(a, "cancel")
+    frames(a, 900)
+    press_now(a, label)
+    check("C held on Format, repeated late, does not erase", 0 not in BUS.slots[slot].data)
+    let_go(a)
+    press_now(a, label)
+    check("a C that bounces as it is let go does not erase", 0 not in BUS.slots[slot].data)
+    let_go(a)
+    frames(a, 600)
+    press_now(a, label)
+    check("C let go and pressed again erases", BUS.slots[slot].data.get(0) == b"\x55" * 512)
+
+
 def single():
+    a = fresh(HWCard(8 * GB))
+    held_format(a, "Format", 1)
+
+    a = fresh(HWCard(8 * GB), auto=True)
+    tick(a)
+    pause(a, "Remove")
+    check("then Remove removes", not a.mounts)
+    a = fresh(HWCard(8 * GB))
+    press(a, "Format")
+    CLOCK.sleep(5000)
+    press_now(a, "Format")
+    check("an ignored C does not format", 0 not in BUS.slots[1].data)
+
     a = fresh(HWCard(16 * GB))
     tick(a)
     check("menu", a.menu.menu_items == ["Mount", "Format", "Auto: Off", "Quiet: Off", "Mode: SPI"])
@@ -138,6 +217,12 @@ def single():
     check("second press formats, stays unmounted", BUS.slots[1].data[0] == b"\x55" * 512
           and not a.mounts and a.sd is None and a.notification == "Formatted")
 
+    a = fresh(HWCard(8 * GB), auto=True)
+    tick(a)
+    for mode, was in (("SPI", "Mode: SPI"), ("SD 1-bit", "Mode: SD 1-bit")) * 2:
+        press(a, was)
+        check("mode changes from " + mode, a.mounts and a.mode != mode)
+
     a = fresh(HWCard(8 * GB))
     press(a, "Mount")
     press(a, "Format")
@@ -150,6 +235,20 @@ def single():
 
 
 def dual():
+    a = fresh(HWCard(8 * GB), HWCard(8 * GB))
+    tick(a)
+    press(a, "Card 2")
+    held_format(a, "Format 2", 2)
+    check("the other card is untouched", 0 not in BUS.slots[1].data)
+
+    a = fresh(HWCard(8 * GB))
+    tick(a)
+    pause(a, "Card 1")
+    press_now(a, "Remove 1")
+    check("C held on Card does not remove", a.mounts)
+    press(a, "Remove 1")
+    check("then Remove removes", not a.mounts)
+
     a = fresh(HWCard(16 * GB))
     tick(a)
     check("pick menu", a.menu.menu_items

@@ -9,6 +9,7 @@ import settings
 import sys
 import time
 import vfs
+from events.input import BUTTON_TYPES, ButtonUpEvent
 from machine import SDCard
 from system.hexpansion.config import HexpansionConfig
 from system.eventbus import eventbus
@@ -20,6 +21,8 @@ from app_components import Menu, Notification, clear_background
 APPDIR = "/sdcard_apps"
 NAMES = ("Auto: ", "Quiet: ")
 SD_FREQ = 40_000_000
+PAUSE = 500  # ms without a C before it works, after opening or a first Format
+GAP = 400  # ms without an update that means it was in the background
 
 
 def sdmmc():
@@ -42,12 +45,15 @@ class SDBase(app.App):
         self.mounts = {}  # slot -> mount path
         self.card = 0 if len(self.CARDS) > 1 else 1  # whose menu is shown, 0 = pick one
         self.armed = 0
+        self.down = False  # C has not been let go since it last came
         self.msg = None
         self.notification = None
         self.foregrounded = False
+        self.updated = self.paused = time.ticks_ms()
         self.setup()
         self.menu = Menu(self, self.entries(), select_handler=self.select_handler,
                          back_handler=self.leave)
+        eventbus.on(ButtonUpEvent, self.let_go, self)
         eventbus.emit(HexpansionAppLauncherAddEvent(self.config.port, self.TITLE))
         super().__init__()
 
@@ -174,7 +180,27 @@ class SDBase(app.App):
         else:
             self.minimise()
 
+    def let_go(self, event):
+        if BUTTON_TYPES["CONFIRM"] in event.button:
+            self.down = False
+
+    def ignore_press(self):
+        # The firmware repeats a held button, usually every 200 to 300 ms but later when the
+        # badge is busy, so time alone can't tell a held C from a new one: after any C, the
+        # next only works once it has been let go. The C that opens the app was pressed
+        # before this could see it, and the menu opens on Remove, so there is a pause too,
+        # which each C ignored starts again. update() only runs in front, and can start
+        # 250 ms late, so a long time without one counts as opening.
+        now = time.ticks_ms()
+        down, self.down = self.down, True
+        if (down or time.ticks_diff(now, self.updated) > GAP
+                or time.ticks_diff(now, self.paused) < PAUSE):
+            self.paused = now
+            return True
+
     def select_handler(self, item, idx):
+        if self.ignore_press():
+            return
         armed, self.armed = self.armed, 0
         n = self.card
         if not n and idx < 2:
@@ -204,6 +230,7 @@ class SDBase(app.App):
                 item = "%s (%s)" % (self.mounts[n], self.mode)
             elif armed != n:
                 self.armed = n
+                self.paused = time.ticks_ms()  # a held C repeats: it must not confirm
                 item = "Confirm ERASE" + s
             else:
                 self.format(n)
@@ -214,6 +241,7 @@ class SDBase(app.App):
                 self.stop()
         self.refresh()
         self.notification = Notification(item)
+        self.updated = time.ticks_ms()  # a slow mount or format is not a time in the background
 
     # ---- screen ----
     def draw(self, ctx):
@@ -238,6 +266,9 @@ class SDBase(app.App):
             self.notification.draw(ctx)
 
     def update(self, delta):
+        now = time.ticks_ms()
+        if not self.foregrounded or time.ticks_diff(now, self.updated) > GAP:
+            self.paused = now
         self.poll()
         if self.msg:
             self.notification = Notification(self.msg)
@@ -251,3 +282,4 @@ class SDBase(app.App):
         self.menu.update(delta)
         if self.notification:
             self.notification.update(delta)
+        self.updated = time.ticks_ms()

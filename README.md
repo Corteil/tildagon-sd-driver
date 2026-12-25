@@ -4,10 +4,12 @@ One codebase for two boards:
 
 | Build | Board | EEPROM app |
 |---|---|---|
-| `single` | [Nathan Dumont's SD Hexpansion](https://github.com/hairymnstr/sdhexpansion) | 3,983 bytes |
-| `dual` | [Dan Nixon's Dual SD Hexpansion](https://github.com/DanNixon/microsd-hexpansion) | 3,465 bytes, compressed |
+| `single` | [Nathan Dumont's SD Hexpansion](https://github.com/hairymnstr/sdhexpansion) | about 4,200 bytes |
+| `dual` | [Dan Nixon's Dual SD Hexpansion](https://github.com/DanNixon/microsd-hexpansion) | about 3,600 bytes, compressed |
 
-**Status: untested on a badge.** The computer tests pass, with fake hardware.
+**Status:** both boards were tested on badges on 25 December 2026: the menu, a held C, both modes
+and `tests/badge/write_test.py`. `single` was on a badge with custom firmware. `dual` was on one with
+standard firmware, and also passed `raw_test.py` and `two_card_test.py` with two cards in.
 
 ## Layout
 
@@ -18,6 +20,25 @@ One codebase for two boards:
 The EEPROM takes at most 5,560 bytes. A build that is too big is stored as compressed
 source, which the badge unpacks with `deflate` and compiles when it loads.
 
+## Holding C
+
+The badge repeats a held button, usually every 200 to 300 ms but later when it is busy. So after
+any C, the driver ignores further ones until the badge reports that C was let go. Before that, a
+held C erased a card.
+
+The C press that opens the app could also choose the first menu line, Remove. C is therefore
+ignored each time the app comes to the front, until half a second has passed without one
+(`PAUSE` in `src/core.py`).
+
+Format asks first, and the C that erases must be a new press, at least half a second after the
+first.
+
+## From SPI back to SD 1-bit
+
+A card that has been in SPI mode stays in it until it loses power. On the `single` board the
+pull-ups on the signal lines keep an idle card alive with its power switched off, so the driver
+holds those lines low while the power is off.
+
 ## Build and install
 
 Needs `mpy-cross`, `mpremote` and Linux.
@@ -26,6 +47,8 @@ Needs `mpy-cross`, `mpremote` and Linux.
 tools/build.py
 tools/install.sh single 1     # or: dual, with the hexpansion's port number
 ```
+
+Nathan Dumont's board only takes the new driver while its WP pins are shorted.
 
 The install script saves the EEPROM's current files to `backups/` first, and puts them
 back if the copy fails.

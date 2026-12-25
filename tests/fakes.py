@@ -29,6 +29,13 @@ class Bus:
         sys.modules.pop("_sdmmc", None)
         self.drop_ls5 = 0
         self.cuts = 0
+        self.lines = {}  # gpio -> Pin
+        self.off = False
+
+    def all_low(self):
+        # The lines' pull-ups keep an idle card alive with its power switch off (seen on the
+        # SD Hexpansion, 2026-12-25), unless they are held low.
+        return all(p.mode == "out" and p.val == 0 for p in self.lines.values())
 
     def unpower(self):
         for hw in self.slots.values():
@@ -63,8 +70,11 @@ class Pin:
     def __init__(self, gpio):
         self.gpio = gpio
         self.mode, self.val = "in", 1
+        BUS.lines[gpio] = self
 
     def init(self, mode=None, pull=None, value=None):
+        if BUS.off and mode == "in" and self.mode == "out" and BUS.all_low():
+            BUS.unpower()
         self.mode = mode
         if value is not None:
             self.val = value
@@ -91,10 +101,11 @@ class EPin:
 
     def on(self):
         self.val = 1
+        BUS.off = False
 
     def off(self):
         self.val = 0
-        BUS.unpower()
+        BUS.off = True  # not enough by itself: see all_low()
 
     def value(self, v=None):
         if v is None:
@@ -226,7 +237,16 @@ class Note(str):
         pass
 
 
+class Clock:
+    ms = 0
+
+    def sleep(self, ms):
+        self.ms += ms
+
+
+CLOCK = Clock()
 EVENTS = []
+HANDLERS = {}  # app: what it does when a button is let go
 SETTINGS = {}
 
 
@@ -288,8 +308,14 @@ def install():
                    HexpansionManagerApp=types.SimpleNamespace(
                        hexpansion_pins=[DetectPin() for _ in range(6)]))
     system.hexpansion = hexp
-    time.sleep_ms = lambda ms: None
-    mod("system.eventbus", eventbus=types.SimpleNamespace(emit=EVENTS.append))
+    time.sleep_ms = CLOCK.sleep
+    time.ticks_ms = lambda: CLOCK.ms
+    time.ticks_diff = lambda a, b: a - b
+    HANDLERS.clear()
+    mod("system.eventbus", eventbus=types.SimpleNamespace(
+        emit=EVENTS.append, on=lambda kind, handler, app: HANDLERS.__setitem__(app, handler)))
+    mod("events")
+    mod("events.input", BUTTON_TYPES={"CONFIRM": "confirm"}, ButtonUpEvent=Ev)
     mod("system.hexpansion.events", HexpansionAppLauncherAddEvent=Ev)
     mod("system.launcher")
     mod("system.launcher.app", AppDirAddedNotificationEvent=Ev,
@@ -310,5 +336,5 @@ def install():
 
     async def sleep_ms(ms):
         await asyncio.sleep(0)
-    mod("async_helpers", sleep_ms=sleep_ms)
+    asyncio.sleep_ms = sleep_ms  # MicroPython has it. async_helpers has not, in standard firmware
     return v
