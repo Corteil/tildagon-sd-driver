@@ -1,8 +1,9 @@
 """The driver tests. Run through test_app.py, which picks the board and the build."""
 import asyncio
 import sys
+import types
 
-from fakes import BUS, CLOCK, EVENTS, SETTINGS, HWCard, install
+from fakes import BUS, CLOCK, EVENTS, HANDLERS, SETTINGS, HWCard, install
 
 VFS = install()
 NS = {}
@@ -39,7 +40,12 @@ def frames(a, ms):
         a.update(50)
 
 
+def let_go(a, button="confirm"):
+    HANDLERS[a](types.SimpleNamespace(button=[button]))
+
+
 def press(a, label):
+    let_go(a)
     frames(a, 600)  # past the pause after opening
     press_now(a, label)
 
@@ -104,6 +110,11 @@ def pause(a, first):
         frames(a, 200)
         press_now(a, first)
     check("C held while opening is ignored", a.menu.menu_items == before)
+    for _ in range(3):  # and when a busy badge repeats it late
+        frames(a, 900)
+        press_now(a, first)
+    check("C held while opening, repeated late, is ignored", a.menu.menu_items == before)
+    let_go(a)
     frames(a, 600)
     press_now(a, first)
     check("C works 0.6 s after letting go", a.menu.menu_items != before)
@@ -117,6 +128,17 @@ def held_format(a, label, slot):
         press_now(a, label)
     check("C held on Format does not erase", 0 not in BUS.slots[slot].data
           and a.notification.startswith("Confirm ERASE"))
+    for _ in range(5):  # a busy badge can repeat it later than the pause
+        frames(a, 900)
+        press_now(a, label)
+    let_go(a, "cancel")
+    frames(a, 900)
+    press_now(a, label)
+    check("C held on Format, repeated late, does not erase", 0 not in BUS.slots[slot].data)
+    let_go(a)
+    press_now(a, label)
+    check("a C that bounces as it is let go does not erase", 0 not in BUS.slots[slot].data)
+    let_go(a)
     frames(a, 600)
     press_now(a, label)
     check("C let go and pressed again erases", BUS.slots[slot].data.get(0) == b"\x55" * 512)
@@ -195,6 +217,12 @@ def single():
     check("second press formats, stays unmounted", BUS.slots[1].data[0] == b"\x55" * 512
           and not a.mounts and a.sd is None and a.notification == "Formatted")
 
+    a = fresh(HWCard(8 * GB), auto=True)
+    tick(a)
+    for mode, was in (("SPI", "Mode: SPI"), ("SD 1-bit", "Mode: SD 1-bit")) * 2:
+        press(a, was)
+        check("mode changes from " + mode, a.mounts and a.mode != mode)
+
     a = fresh(HWCard(8 * GB))
     press(a, "Mount")
     press(a, "Format")
@@ -217,6 +245,8 @@ def dual():
     tick(a)
     pause(a, "Card 1")
     press_now(a, "Remove 1")
+    check("C held on Card does not remove", a.mounts)
+    press(a, "Remove 1")
     check("then Remove removes", not a.mounts)
 
     a = fresh(HWCard(16 * GB))

@@ -9,6 +9,7 @@ import settings
 import sys
 import time
 import vfs
+from events.input import BUTTON_TYPES, ButtonUpEvent
 from machine import SDCard
 from system.hexpansion.config import HexpansionConfig
 from system.eventbus import eventbus
@@ -44,6 +45,7 @@ class SDBase(app.App):
         self.mounts = {}  # slot -> mount path
         self.card = 0 if len(self.CARDS) > 1 else 1  # whose menu is shown, 0 = pick one
         self.armed = 0
+        self.down = False  # C has not been let go since it last came
         self.msg = None
         self.notification = None
         self.foregrounded = False
@@ -51,6 +53,7 @@ class SDBase(app.App):
         self.setup()
         self.menu = Menu(self, self.entries(), select_handler=self.select_handler,
                          back_handler=self.leave)
+        eventbus.on(ButtonUpEvent, self.let_go, self)
         eventbus.emit(HexpansionAppLauncherAddEvent(self.config.port, self.TITLE))
         super().__init__()
 
@@ -177,13 +180,20 @@ class SDBase(app.App):
         else:
             self.minimise()
 
+    def let_go(self, event):
+        if BUTTON_TYPES["CONFIRM"] in event.button:
+            self.down = False
+
     def ignore_press(self):
-        # The firmware repeats a held button about every 200 ms, so the C that opens the app
-        # can arrive here again, and the menu opens on Remove. Each C ignored starts the
-        # pause again: holding C does nothing until it is let go. update() only runs in
-        # front, and can start 250 ms late, so a long time without one counts as opening.
+        # The firmware repeats a held button, usually every 200 to 300 ms but later when the
+        # badge is busy, so time alone can't tell a held C from a new one: after any C, the
+        # next only works once it has been let go. The C that opens the app was pressed
+        # before this could see it, and the menu opens on Remove, so there is a pause too,
+        # which each C ignored starts again. update() only runs in front, and can start
+        # 250 ms late, so a long time without one counts as opening.
         now = time.ticks_ms()
-        if (time.ticks_diff(now, self.updated) > GAP
+        down, self.down = self.down, True
+        if (down or time.ticks_diff(now, self.updated) > GAP
                 or time.ticks_diff(now, self.paused) < PAUSE):
             self.paused = now
             return True

@@ -7,7 +7,9 @@ One codebase for two boards:
 | `single` | [Nathan Dumont's SD Hexpansion](https://github.com/hairymnstr/sdhexpansion) | about 4,200 bytes |
 | `dual` | [Dan Nixon's Dual SD Hexpansion](https://github.com/DanNixon/microsd-hexpansion) | about 3,600 bytes, compressed |
 
-**Status: untested on a badge.** The computer tests pass, with fake hardware.
+**Status:** `single` was tested on a 2026 badge on 25 December 2026: menu, format, both modes and
+`tests/badge/write_test.py` (in SD 1-bit). `dual` has only passed the computer tests, with fake
+hardware.
 
 ## Layout
 
@@ -20,12 +22,22 @@ source, which the badge unpacks with `deflate` and compiles when it loads.
 
 ## Holding C
 
-The badge repeats a held button about every 200 ms, so the C press that opens the app could
-also choose the first menu line, Remove. C is therefore ignored each time the app comes to
-the front, until half a second has passed without one (`PAUSE` in `src/core.py`).
+The badge repeats a held button, usually every 200 to 300 ms but later when it is busy. So after
+any C, the driver ignores further ones until the badge reports that C was let go. Before that, a
+held C erased a card.
 
-Format works the same way: the first C asks, and the C that erases must be a new press, at
-least half a second after the first was let go.
+The C press that opens the app could also choose the first menu line, Remove. C is therefore
+ignored each time the app comes to the front, until half a second has passed without one
+(`PAUSE` in `src/core.py`).
+
+Format asks first, and the C that erases must be a new press, at least half a second after the
+first.
+
+## From SPI back to SD 1-bit
+
+A card that has been in SPI mode stays in it until it loses power. On the `single` board the
+pull-ups on the signal lines keep an idle card alive with its power switched off, so the driver
+holds those lines low while the power is off.
 
 ## Build and install
 
@@ -35,6 +47,8 @@ Needs `mpy-cross`, `mpremote` and Linux.
 tools/build.py
 tools/install.sh single 1     # or: dual, with the hexpansion's port number
 ```
+
+Nathan Dumont's board only takes the new driver while its WP pins are shorted.
 
 The install script saves the EEPROM's current files to `backups/` first, and puts them
 back if the copy fails.

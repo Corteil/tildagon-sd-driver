@@ -37,10 +37,14 @@ class SDHexpApp(SDBase):
             if self.sd:
                 self.drop_sd()
             try:
+                # A card in SPI mode stays in it until its power goes. The lines' pull-ups keep
+                # an idle card alive with the switch off, so hold the lines low meanwhile.
+                self.power.off()
+                for p in c.pin:
+                    p.init(p.OUT, value=0)
+                time.sleep_ms(100)
                 for p in c.pin:
                     p.init(p.IN)
-                self.power.off()  # a card in SPI mode stays in it until its power goes
-                time.sleep_ms(100)
                 self.power.on()
                 time.sleep_ms(100)
                 if fast:
