@@ -8,8 +8,8 @@ One codebase for two boards:
 | `dual` | [Dan Nixon's Dual SD Hexpansion](https://github.com/DanNixon/microsd-hexpansion) | about 3,600 bytes, compressed |
 
 **Status:** `single` was tested on a 2026 badge on 25 December 2026: menu, format, both modes and
-`tests/badge/write_test.py` (in SD 1-bit). `dual` loads on standard firmware; the rest has only
-passed the computer tests, with fake
+`tests/badge/write_test.py` (in SD 1-bit). `dual` loads on
+standard firmware and mounts one card; the rest has only passed the computer tests, with fake
 hardware.
 
 ## Layout
