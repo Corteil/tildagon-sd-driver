@@ -10,7 +10,7 @@
 # card 1 off) and pulling LS5 low. A single card can instead use SD 1-bit mode.
 import system.hexpansion.app as manager
 from machine import Pin
-from async_helpers import sleep_ms
+from asyncio import sleep_ms  # not async_helpers: standard firmware has none there
 
 SDSC_BLOCKS = 4194304  # 2 GB: old byte-addressed cards are this size or smaller
 SCRATCH = bytearray(512)

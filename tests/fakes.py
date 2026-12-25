@@ -336,5 +336,5 @@ def install():
 
     async def sleep_ms(ms):
         await asyncio.sleep(0)
-    mod("async_helpers", sleep_ms=sleep_ms)
+    asyncio.sleep_ms = sleep_ms  # MicroPython has it. async_helpers has not, in standard firmware
     return v
