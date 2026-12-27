@@ -108,11 +108,12 @@ class SDBase(app.App):
             raise OSError("bad card %d" % n)
         if n in self.mounts:
             return
-        path = "/sdcard" if len(self.CARDS) == 1 else "/sdcard_%d" % n
-        if path[1:] in os.listdir("/"):
-            path = "%s_%d" % (path, self.config.port)
-            if len(self.CARDS) > 1:
-                path = "/sdcard_%d_%d" % (self.config.port, n)
+        # Stock names, as the boards' first drivers used: /sdcard, or /sdcard_<card> on a board
+        # with two. Else, or if that is taken, the port comes first: it says where the card is.
+        card = "_%d" % n if len(self.CARDS) > 1 else ""
+        path = "/sdcard" + card
+        if not self.opts[3] or path[1:] in os.listdir("/"):
+            path = "/sdcard_%d%s" % (self.config.port, card)
         vfs.mount(self.cards[n], path)
         sys.path.append(path)
         eventbus.emit(AppDirAddedNotificationEvent(path + APPDIR))
@@ -163,6 +164,7 @@ class SDBase(app.App):
         if not n or len(self.CARDS) == 1:
             out += [t + ("On" if v else "Off") for t, v in zip(NAMES, self.opts)]
             out.append("Mode: SD 1-bit" if self.opts[2] else "Mode: SPI")
+            out.append("Names: Stock" if self.opts[3] else "Names: Port")
         return out
 
     def refresh(self):
@@ -215,7 +217,7 @@ class SDBase(app.App):
                 settings.set(self.KEYS[k], self.opts[k])
                 settings.save()
                 item = self.entries()[idx]
-                if k == 2:
+                if k >= 2:
                     keep = list(self.mounts)  # mounted cards change over now
                     self.stop()
                     for i in keep:

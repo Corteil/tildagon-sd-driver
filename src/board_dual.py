@@ -44,8 +44,8 @@ class Card:
 class DualSDApp(SDBase):
     CARDS = (1, 2)
     TITLE = "Dual SD"
-    KEYS = ("dualsd_auto", "dualsd_quiet", "dualsd_fast")
-    DEFAULTS = (True, False, True)
+    KEYS = ("dualsd_auto", "dualsd_quiet", "dualsd_fast", "dualsd_stock")
+    DEFAULTS = (True, False, True, False)
 
     def setup(self):
         c = self.config

@@ -8,8 +8,8 @@
 class SDHexpApp(SDBase):
     CARDS = (1,)
     TITLE = "SD Card"
-    KEYS = ("sdhexp_automount", "sdhexp_quiet", "sdhexp_sdmode")
-    DEFAULTS = (False, False, False)
+    KEYS = ("sdhexp_automount", "sdhexp_quiet", "sdhexp_sdmode", "sdhexp_stock")
+    DEFAULTS = (False, False, False, False)
 
     def setup(self):
         self.power = self.config.ls_pin[0]

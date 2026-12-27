@@ -160,11 +160,12 @@ def single():
 
     a = fresh(HWCard(16 * GB))
     tick(a)
-    check("menu", a.menu.menu_items == ["Mount", "Format", "Auto: Off", "Quiet: Off", "Mode: SPI"])
+    check("menu", a.menu.menu_items == ["Mount", "Format", "Auto: Off", "Quiet: Off", "Mode: SPI",
+                                             "Names: Port"])
     check("auto mount off by default", not a.mounts)
     press(a, "Mount")
-    check("mount over SPI", a.mounts == {1: "/sdcard"} and a.mode == "SPI"
-          and a.notification == "/sdcard (SPI)")
+    check("mount over SPI", a.mounts == {1: "/sdcard_1"} and a.mode == "SPI"
+          and a.notification == "/sdcard_1 (SPI)")
     check("menu offers Remove", a.menu.menu_items[0] == "Remove")
     check("size drawn when mounted", drawn(a) == ["1: 15.9 GB, 15.3 free"])
     press(a, "Remove")
@@ -174,7 +175,7 @@ def single():
 
     a = fresh(HWCard(8 * GB), auto=True)
     tick(a)
-    check("auto mount", a.mounts == {1: "/sdcard"} and a.menu.menu_items[0] == "Remove")
+    check("auto mount", a.mounts == {1: "/sdcard_1"} and a.menu.menu_items[0] == "Remove")
 
     a = fresh(HWCard(8 * GB), fast=True)
     press(a, "Mount")
@@ -233,6 +234,20 @@ def single():
     check("deinit lets go", not a.mounts and a.sd is None and not VFS.mounts
           and BUS.spi_owner is None)
 
+    # stock names
+    a = fresh(HWCard(8 * GB))
+    a.config.port = 5
+    press(a, "Mount")
+    check("port name", a.mounts == {1: "/sdcard_5"})
+    press(a, "Names: Port")
+    check("stock name, changed while mounted", a.mounts == {1: "/sdcard"} and "/sdcard" in VFS.mounts
+          and len(VFS.mounts) == 1 and SETTINGS["sdhexp_stock"] is True
+          and a.menu.menu_items[-1] == "Names: Stock")
+    press(a, "Remove")
+    VFS.mounts["/sdcard"] = None  # another board has it
+    press(a, "Mount")
+    check("stock name taken: port name", a.mounts == {1: "/sdcard_5"})
+
 
 def dual():
     a = fresh(HWCard(8 * GB), HWCard(8 * GB))
@@ -252,8 +267,9 @@ def dual():
     a = fresh(HWCard(16 * GB))
     tick(a)
     check("pick menu", a.menu.menu_items
-          == ["Card 1", "Card 2", "Auto: On", "Quiet: Off", "Mode: SD 1-bit"])
-    check("one card: SD 1-bit, SPI free", a.mounts == {1: "/sdcard_1"} and a.mode == "SD 1-bit"
+          == ["Card 1", "Card 2", "Auto: On", "Quiet: Off", "Mode: SD 1-bit",
+              "Names: Port"])
+    check("one card: SD 1-bit, SPI free", a.mounts == {1: "/sdcard_1_1"} and a.mode == "SD 1-bit"
           and BUS.spi_owner is None)
     press(a, "Card 1")
     check("card menu", a.menu.menu_items == ["Remove 1", "Format 1"])
@@ -269,8 +285,8 @@ def dual():
 
     a = fresh(HWCard(8 * GB), HWCard(32 * GB))
     tick(a)
-    check("two cards in SPI", a.mounts == {1: "/sdcard_1", 2: "/sdcard_2"} and a.mode == "SPI")
-    d1, d2 = VFS.mounts["/sdcard_1"], VFS.mounts["/sdcard_2"]
+    check("two cards in SPI", a.mounts == {1: "/sdcard_1_1", 2: "/sdcard_1_2"} and a.mode == "SPI")
+    d1, d2 = VFS.mounts["/sdcard_1_1"], VFS.mounts["/sdcard_1_2"]
     ok = True
     for i in range(50):
         rw(d1, 100 + i, b"A")
@@ -281,22 +297,23 @@ def dual():
 
     a = fresh(HWCard(32 * GB), HWCard(8 * GB))
     tick(a)
-    rd(VFS.mounts["/sdcard_1"], 30 * GB)
+    rd(VFS.mounts["/sdcard_1_1"], 30 * GB)
     check("high block on the bigger card", not BUS.errors)
 
     a = fresh(HWCard(8 * GB), HWCard(16 * GB))
     tick(a)
-    rw(VFS.mounts["/sdcard_2"], 5, b"C")
+    rw(VFS.mounts["/sdcard_1_2"], 5, b"C")
     BUS.slots[2] = None
     tick(a)
-    check("card pulled mid-write", a.mounts == {1: "/sdcard_1"}
-          and rd(VFS.mounts["/sdcard_1"], 7) == bytes(512) and not BUS.errors)
+    check("card pulled mid-write", a.mounts == {1: "/sdcard_1_1"}
+          and rd(VFS.mounts["/sdcard_1_1"], 7) == bytes(512) and not BUS.errors)
 
     a = fresh(HWCard(16 * GB))
     tick(a)
     BUS.slots[2] = HWCard(8 * GB)
     tick(a)
-    check("second card in: both over SPI", a.mode == "SPI" and set(a.mounts) == {1, 2}
+    check("second card in: both over SPI", a.mode == "SPI"
+          and a.mounts == {1: "/sdcard_1_1", 2: "/sdcard_1_2"} and set(VFS.mounts) == set(a.mounts.values())
           and not BUS.errors)
     BUS.slots[2] = None
     tick(a)
@@ -333,11 +350,11 @@ def dual():
     check("auto off: not mounted", not a.mounts)
     press(a, "Card 1")
     press(a, "Mount 1")
-    check("mount from the menu", a.mounts == {1: "/sdcard_1"})
+    check("mount from the menu", a.mounts == {1: "/sdcard_1_1"})
 
     a = fresh(HWCard(GB), HWCard(16 * GB))
     tick(a)
-    check("2 GB + 16 GB: big one only", a.mounts == {2: "/sdcard_2"}
+    check("2 GB + 16 GB: big one only", a.mounts == {2: "/sdcard_1_2"}
           and a.notification == "Card 1: use alone")
 
     a = fresh(HWCard(8 * GB))
@@ -362,7 +379,7 @@ def dual():
 
     a = fresh(HWCard(8 * GB), HWCard(16 * GB))
     tick(a)
-    d1, d2 = VFS.mounts["/sdcard_1"], VFS.mounts["/sdcard_2"]
+    d1, d2 = VFS.mounts["/sdcard_1_1"], VFS.mounts["/sdcard_1_2"]
     ok = True
     for i in range(20):
         BUS.drop_ls5 = 1
@@ -393,4 +410,19 @@ def dual():
             await asyncio.sleep(0)
         task.cancel()
     asyncio.run(run())
-    check("card detect in the background", a.mounts == {1: "/sdcard_1"})
+    check("card detect in the background", a.mounts == {1: "/sdcard_1_1"})
+
+    # names say the port and the card
+    a = fresh(None, HWCard(8 * GB))
+    a.config.port = 6
+    tick(a)
+    check("one card, in slot 2 of port 6", a.mounts == {2: "/sdcard_6_2"})
+    a = fresh(HWCard(8 * GB), HWCard(8 * GB))
+    a.config.port = 6
+    tick(a)
+    check("two cards in port 6", a.mounts == {1: "/sdcard_6_1", 2: "/sdcard_6_2"})
+    press(a, "Names: Port")
+    check("stock names, both cards", a.mounts == {1: "/sdcard_1", 2: "/sdcard_2"}
+          and set(VFS.mounts) == {"/sdcard_1", "/sdcard_2"} and not BUS.errors)
+    press(a, "Names: Stock")
+    check("and back", a.mounts == {1: "/sdcard_6_1", 2: "/sdcard_6_2"})

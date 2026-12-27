@@ -10,6 +10,9 @@ One codebase for two boards:
 **Status:** both boards were tested on badges on 25 December 2026: the menu, a held C, both modes
 and `tests/badge/write_test.py`. `single` was on a badge with custom firmware. `dual` was on one with
 standard firmware, and also passed `raw_test.py` and `two_card_test.py` with two cards in.
+On 27 December 2026 four cards worked at once on one badge: two in one `dual`, one in another
+`dual` and one in a `single`. Two `dual` boards with two cards each can't run together, as both
+need the SPI bus.
 
 ## Layout
 
@@ -19,6 +22,18 @@ standard firmware, and also passed `raw_test.py` and `two_card_test.py` with two
 
 The EEPROM takes at most 5,560 bytes. A build that is too big is stored as compressed
 source, which the badge unpacks with `deflate` and compiles when it loads.
+
+## Names of the cards
+
+| Board | Mounted at | In port 6 |
+|---|---|---|
+| `single` | `/sdcard_<port>` | `/sdcard_6` |
+| `dual` | `/sdcard_<port>_<card>`, even with one card in | `/sdcard_6_1`, `/sdcard_6_2` |
+
+A name depends only on where the card is. For apps that only know the names the boards' first
+drivers used, change **Names: Port** to **Names: Stock** in the menu: `/sdcard` on `single`,
+`/sdcard_1` and `/sdcard_2` on `dual`. A stock name that another board already has is not used
+twice: that card gets its port name. Apps should look for any mount that starts with `/sdcard`.
 
 ## Holding C
 
